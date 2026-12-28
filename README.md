@@ -2,7 +2,7 @@
 
 <img src=".github/assets/splash.gif" width="768" alt="Minecraft: Old-Gen Edition">
 
-**The Minecraft you grew up with, on the console you grew up with.**
+**The Minecraft you grew up with, on the [web browser] you grew up with.**
 
 [![Release](https://img.shields.io/github/v/release/Pencea-Flavius/OldGenCraft?label=release&color=5b8731)](https://github.com/Pencea-Flavius/OldGenCraft/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Pencea-Flavius/OldGenCraft/total?color=5b8731)](https://github.com/Pencea-Flavius/OldGenCraft/releases)
@@ -20,13 +20,9 @@
 
 </div>
 
-The PSP never got Minecraft. Neither did the PlayStation 2 or the GameCube, and the Wii had to
-watch the Wii U get it instead. This is what it could have looked like: the menus, the crafting
-screen and the tutorial island of the old console editions, with the gameplay of **Java Edition
-1.5.2** underneath, squeezed until it fit in the 32 MB of the very first PSP.
+I literally just took this and ported it to the web lol
 
-And since a lot of us have an old phone in a drawer as well, it now runs on **Android**, from
-2.0 up to whatever came out this year.
+go play this on ur school Chromebook or whatever
 
 <table align="center">
 <tr>
