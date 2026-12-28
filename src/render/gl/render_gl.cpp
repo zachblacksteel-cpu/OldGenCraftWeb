@@ -17,6 +17,69 @@
 #include <iterator>
 #include <cstdint>
 
+#if defined(PLATFORM_WEB)
+// Emscripten's legacy GL layer intentionally omits a few desktop-only
+// state-stack calls. The renderer only uses them for its end-of-frame gamma
+// pass, so preserve the exact state that gammaPass changes.
+namespace {
+struct WebGammaAttribState {
+    GLboolean depthTest, blend, alphaTest, cullFace, scissorTest, fog, lighting;
+    GLboolean depthMask;
+    GLint viewport[4], scissorBox[4], textureBinding, activeTexture, currentProgram;
+    bool valid;
+};
+static WebGammaAttribState s_webGammaAttrib = {};
+
+static void webGammaPushAttrib(GLbitfield) {
+    WebGammaAttribState& s = s_webGammaAttrib;
+    s.depthTest = glIsEnabled(GL_DEPTH_TEST);
+    s.blend = glIsEnabled(GL_BLEND);
+    s.alphaTest = glIsEnabled(GL_ALPHA_TEST);
+    s.cullFace = glIsEnabled(GL_CULL_FACE);
+    s.scissorTest = glIsEnabled(GL_SCISSOR_TEST);
+    s.fog = glIsEnabled(GL_FOG);
+    s.lighting = glIsEnabled(GL_LIGHTING);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &s.depthMask);
+    glGetIntegerv(GL_VIEWPORT, s.viewport);
+    glGetIntegerv(GL_SCISSOR_BOX, s.scissorBox);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &s.activeTexture);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &s.textureBinding);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &s.currentProgram);
+    s.valid = true;
+}
+
+static void webGammaPopAttrib() {
+    WebGammaAttribState& s = s_webGammaAttrib;
+    if (!s.valid) return;
+    const auto restore = [](GLenum cap, GLboolean enabled) {
+        if (enabled) glEnable(cap); else glDisable(cap);
+    };
+    restore(GL_DEPTH_TEST, s.depthTest);
+    restore(GL_BLEND, s.blend);
+    restore(GL_ALPHA_TEST, s.alphaTest);
+    restore(GL_CULL_FACE, s.cullFace);
+    restore(GL_SCISSOR_TEST, s.scissorTest);
+    restore(GL_FOG, s.fog);
+    restore(GL_LIGHTING, s.lighting);
+    glDepthMask(s.depthMask);
+    glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
+    glScissor(s.scissorBox[0], s.scissorBox[1], s.scissorBox[2], s.scissorBox[3]);
+    glActiveTexture((GLenum)s.activeTexture);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)s.textureBinding);
+    glUseProgram((GLuint)s.currentProgram);
+    s.valid = false;
+}
+
+// OpenGL defaults glColorMaterial to FRONT_AND_BACK / AMBIENT_AND_DIFFUSE.
+// This renderer repeats those defaults, which need no state change in the
+// browser's fixed-function emulation layer.
+static void webColorMaterial(GLenum, GLenum) {}
+}
+#define glPushAttrib(mask) webGammaPushAttrib(mask)
+#define glPopAttrib() webGammaPopAttrib()
+#define glColorMaterial(face, mode) webColorMaterial(face, mode)
+#endif
+
 int g_fpsCap30 = 0;
 unsigned int g_vcSameRefresh, g_vcDrops, g_postLate, g_listBadFinish, g_listBadFinishSite;
 unsigned int g_guStompPhase, g_guStompWhat, g_guStompCount, g_guRepairCount;
