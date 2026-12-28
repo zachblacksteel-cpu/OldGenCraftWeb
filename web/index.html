@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#171717">
+  <title>OldGenCraft — Browser Edition</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:#171717; color:#eee; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:linear-gradient(#252525,#151515); }
+    header { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 18px; border-bottom:1px solid #424242; background:#202020; }
+    .brand { font-weight:800; letter-spacing:.04em; }
+    .sub { color:#aaa; font-size:12px; }
+    main { width:min(1200px,100%); margin:0 auto; padding:16px; }
+    .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; }
+    button, .fileButton { border:1px solid #606060; color:#fff; background:#343434; padding:9px 13px; border-radius:6px; font-size:14px; cursor:pointer; }
+    button:hover, .fileButton:hover { background:#454545; }
+    #gameFrame { position:relative; background:#000; border:1px solid #555; box-shadow:0 12px 44px #0009; overflow:hidden; }
+    canvas { display:block; width:100%; aspect-ratio:960/544; height:auto; background:#000; outline:none; touch-action:none; }
+    #welcome { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; background:#000b; }
+    .dialog { max-width:560px; text-align:center; background:#252525ee; border:1px solid #777; border-radius:10px; padding:24px; box-shadow:0 10px 40px #0009; }
+    .dialog h1 { margin:0 0 8px; font-size:clamp(22px,4vw,34px); }
+    .dialog p { color:#ccc; line-height:1.45; }
+    #loading { color:#bcbcbc; padding:36px 12px; text-align:center; }
+    #status { color:#bcbcbc; min-height:22px; font-size:13px; }
+    #assetHelp { color:#aaa; font-size:13px; line-height:1.5; }
+    #assetPicker { max-width:260px; color:#ccc; font-size:12px; }
+    .help { padding:12px 2px; color:#aaa; font-size:13px; line-height:1.6; }
+    .help strong { color:#eee; }
+    .warning { color:#e8ce8c; }
+    #output { margin-top:12px; padding:10px; height:110px; overflow:auto; white-space:pre-wrap; background:#101010; color:#bbb; border:1px solid #383838; border-radius:6px; font:12px/1.4 ui-monospace,monospace; }
+    @media(max-width:640px) { main{padding:8px} header{padding:10px} .toolbar{align-items:flex-start} #assetPicker{max-width:100%;width:100%} }
+  </style>
+</head>
+<body>
+<header>
+  <div><div class="brand">OLDGENCRAFT <span class="sub">/ BROWSER EDITION</span></div><div class="sub">Original C++ engine compiled to WebAssembly</div></div>
+  <div id="status">Preparing browser runtime…</div>
+</header>
+<main>
+  <div class="toolbar">
+    <button id="launch" type="button" disabled>Click to focus game</button>
+    <label class="fileButton" for="assetPicker">Load my Minecraft data folder</label>
+    <input id="assetPicker" type="file" webkitdirectory directory multiple>
+  </div>
+  <div id="assetHelp">For a complete game, use your own Minecraft: Java Edition installation with the upstream asset-extraction tool, then select its generated <strong>data</strong> folder here. Files are stored only in this browser's IndexedDB.</div>
+  <div id="gameFrame">
+    <canvas id="canvas" width="960" height="544" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="welcome">
+      <div class="dialog">
+        <h1>OldGenCraft</h1>
+        <p>The browser build runs the repository's C++ game engine. Click below to focus the game and enable mouse capture.</p>
+        <p class="warning">This build may still expose compatibility issues while the WebAssembly renderer is being tested.</p>
+        <button id="enterGame" type="button">Enter game</button>
+      </div>
+    </div>
+  </div>
+  <div id="loading">Loading WebAssembly, game data and browser storage…</div>
+  <div class="help"><strong>Controls:</strong> use the PC keyboard and mouse layout from the game's Settings → Controls menu. Press <strong>Esc</strong> to release mouse capture. A gamepad is also supported when recognized by the browser.</div>
+  <pre id="output" aria-live="polite"></pre>
+</main>
+<script>
+  const canvas = document.getElementById("canvas");
+  const statusNode = document.getElementById("status");
+  const output = document.getElementById("output");
+  const welcome = document.getElementById("welcome");
+  const launchButton = document.getElementById("launch");
+  const loading = document.getElementById("loading");
+  const appendLog = (line) => {
+    output.textContent = (output.textContent + String(line) + "\n").slice(-12000);
+    output.scrollTop = output.scrollHeight;
+  };
+  var Module = {
+    canvas,
+    print: appendLog,
+    printErr: (line) => { appendLog(line); console.error(line); },
+    setStatus: (message) => { statusNode.textContent = message || ""; },
+    monitorRunDependencies: (left) => {
+      statusNode.textContent = left ? "Loading dependencies (" + left + ")…" : "Starting game…";
+    },
+    onRuntimeInitialized: () => {
+      statusNode.textContent = "Game runtime initialized";
+      loading.style.display = "none";
+      launchButton.disabled = false;
+      appendLog("WebAssembly runtime initialized.");
+    },
+    onAbort: (reason) => {
+      statusNode.textContent = "WebAssembly startup failed";
+      appendLog("ABORT: " + reason);
+    }
+  };
+  function enterGame() {
+    welcome.style.display = "none";
+    canvas.focus();
+    if (canvas.requestPointerLock) canvas.requestPointerLock();
+  }
+  document.getElementById("enterGame").addEventListener("click", enterGame);
+  launchButton.addEventListener("click", enterGame);
+  canvas.addEventListener("click", () => canvas.focus());
+
+  document.getElementById("assetPicker").addEventListener("change", async (event) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const fs = Module.FS;
+    if (!fs) {
+      alert("The game filesystem is not ready yet. Wait for the game to finish loading, then choose the folder again.");
+      return;
+    }
+    statusNode.textContent = "Importing " + files.length + " asset files…";
+    let imported = 0;
+    try {
+      for (const file of files) {
+        const raw = file.webkitRelativePath || file.name;
+        const parts = raw.split("/").filter(Boolean);
+        if (parts.length && parts[0].toLowerCase() === "data") parts.shift();
+        if (!parts.length || parts.some((part) => part === "." || part === "..")) continue;
+        const relative = parts.join("/");
+        const target = "/persistent/data/" + relative;
+        const parent = target.slice(0, target.lastIndexOf("/"));
+        fs.mkdirTree(parent);
+        fs.writeFile(target, new Uint8Array(await file.arrayBuffer()));
+        imported++;
+      }
+      await new Promise((resolve, reject) => fs.syncfs(false, (error) => error ? reject(error) : resolve()));
+      statusNode.textContent = "Imported " + imported + " files. Reloading game…";
+      location.reload();
+    } catch (error) {
+      statusNode.textContent = "Asset import failed";
+      appendLog("Asset import error: " + error);
+      alert("Could not import the selected folder: " + error);
+    }
+  });
+</script>
+<script src="oldgencraft.js"></script>
+</body>
+</html>

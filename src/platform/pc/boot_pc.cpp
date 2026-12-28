@@ -15,11 +15,24 @@ void platformBoot() {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         exit(1);
     }
+#if defined(__EMSCRIPTEN__)
+    // Browsers expose WebGL/OpenGL ES contexts, not a desktop OpenGL 2.1
+    // context. The renderer's legacy calls are translated by Emscripten.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+#endif
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    s_window = SDL_CreateWindow("Minecraft PlayStation Portable Edition", SDL_WINDOWPOS_CENTERED,
+#if defined(__EMSCRIPTEN__)
+    const char* windowTitle = "OldGenCraft - Browser Edition";
+#else
+    const char* windowTitle = "Minecraft PlayStation Portable Edition";
+#endif
+    s_window = SDL_CreateWindow(windowTitle, SDL_WINDOWPOS_CENTERED,
                                 SDL_WINDOWPOS_CENTERED, 960, 544, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!s_window || !SDL_GL_CreateContext(s_window)) {
         fprintf(stderr, "SDL window/GL: %s\n", SDL_GetError());

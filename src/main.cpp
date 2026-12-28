@@ -26,6 +26,9 @@ extern "C" void* linearMemAlign(size_t bytes, size_t align);
 #include <cstdlib>
 #include <cstdio>
 #include <cmath>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
 
 #include "gpu/texture.h"
 #include "gpu/sprite.h"
@@ -590,6 +593,9 @@ int main(int argc, char* argv[]) {
         bootLoad(0); bootLoad(1); bootLoad(4);
         Screen& missing = missingFilesScreen(s);
         while (!g_exitRequested) {
+#if defined(__EMSCRIPTEN__)
+            emscripten_sleep(1);
+#endif
             platformKeepAwake();
             if (!g_renderer.StartFrame(0xFF202020u)) continue;
             g_renderer.SetupOrtho2D();
@@ -624,6 +630,9 @@ int main(int argc, char* argv[]) {
 #endif
             const float startTime = nowSeconds();
             while (!g_exitRequested) {
+#if defined(__EMSCRIPTEN__)
+                emscripten_sleep(1);
+#endif
                 const float t = nowSeconds() - startTime;
                 if (t >= introEnd) break;
 
@@ -710,6 +719,9 @@ int main(int argc, char* argv[]) {
     int fpsFrames = 0;
 
     while (!g_exitRequested) {
+#if defined(__EMSCRIPTEN__)
+        emscripten_sleep(1);
+#endif
         guiLargeUpdate();
 
         if (g_powerResumed) {
@@ -1083,7 +1095,7 @@ int main(int argc, char* argv[]) {
                     g_renderer.FinishFrame();
 
                     char photoDir[64];
-#if defined(PLATFORM_WII) || defined(PLATFORM_ANDROID) || defined(PLATFORM_3DS) || defined(PLATFORM_XBOX)
+#if defined(PLATFORM_WII) || defined(PLATFORM_ANDROID) || defined(PLATFORM_3DS) || defined(PLATFORM_XBOX) || defined(PLATFORM_WEB)
                     std::snprintf(photoDir, sizeof(photoDir), "%s", savePath("photos"));
                     mkdir(photoDir, 0777);
 #else

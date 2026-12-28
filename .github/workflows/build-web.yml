@@ -1,0 +1,58 @@
+name: Build OldGenCraft for WebAssembly
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - web/emscripten-port
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Makefile.web"
+      - "src/**"
+      - "web/**"
+      - "sources.mk"
+      - ".github/workflows/build-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    name: Compile browser build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Show toolchain
+        run: |
+          emcc --version
+          em++ --version
+          make --version
+
+      - name: Compile C++ engine to WebAssembly
+        run: make -f Makefile.web -j2
+
+      - name: Include local test server and documentation
+        run: |
+          cp serve_web.py build/web/serve_web.py
+          cp web/README.md build/web/README.txt
+
+      - name: Upload browser build
+        uses: actions/upload-artifact@v4
+        with:
+          name: oldgencraft-web-${{ github.sha }}
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 14

@@ -2,7 +2,7 @@
 #include "platform/platform.h"
 
 #include <sys/stat.h>
-#if defined(PLATFORM_WII) || defined(PLATFORM_3DS) || defined(PLATFORM_XBOX)
+#if defined(PLATFORM_WII) || defined(PLATFORM_3DS) || defined(PLATFORM_XBOX) || defined(PLATFORM_WEB)
 #include <unistd.h>
 #endif
 #if defined(PLATFORM_GC)
@@ -97,6 +97,14 @@ char g_userBase[256] = "./";
 
 const char* assetPath(const char* rel) {
     static char buf[320];
+#if defined(PLATFORM_WEB)
+    // User-provided Minecraft files live in persistent storage. Prefer them
+    // over the small set of source-controlled placeholder assets.
+    if (rel && strncmp(rel, "data/", 5) == 0) {
+        snprintf(buf, sizeof(buf), "/persistent/%s", rel);
+        if (access(buf, F_OK) == 0) return buf;
+    }
+#endif
 #if defined(PLATFORM_XBOX)
     if (!strncmp(rel, "data/texturepacks", 17) || !strncmp(rel, "data/skinpacks", 14)) {
         snprintf(buf, sizeof(buf), XBOX_SAVES "%s", rel + 5);
@@ -124,6 +132,11 @@ const char* assetPath(const char* rel) {
 }
 
 const char* savePath(const char* rel) {
+#if defined(PLATFORM_WEB)
+    static char web[320];
+    snprintf(web, sizeof(web), "/persistent/%s", rel ? rel : "");
+    return web;
+#endif
 #if defined(PLATFORM_XBOX)
     static char xb[320];
     snprintf(xb, sizeof(xb), XBOX_SAVES "%s", rel);
@@ -150,6 +163,9 @@ const char* savePath(const char* rel) {
 }
 
 const char* pathDevice(void) {
+#if defined(PLATFORM_WEB)
+    return "/persistent";
+#endif
 #if defined(PLATFORM_3DS)
     return "sdmc:";
 #endif

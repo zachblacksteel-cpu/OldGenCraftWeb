@@ -1,0 +1,45 @@
+include sources.mk
+
+# Browser target built from the same gameplay sources as Makefile.pc.
+# The desktop platform layer is retained; SDL2, OpenGL compatibility, audio,
+# and filesystem behavior are supplied by Emscripten.
+OUT      = build/web
+BIN      = $(OUT)/oldgencraft.js
+WEB_SRCS = $(filter-out $(PSP_ONLY_SRCS),$(GAME_SRCS)) \
+           src/platform/pc/sys_pc.cpp src/platform/pc/input_pc.cpp src/platform/pc/boot_pc.cpp \
+           src/platform/pc/dialog_pc.cpp src/platform/pc/power_pc.cpp src/platform/pc/sound_pc.cpp \
+           src/render/gl/render_gl.cpp
+
+EMXX     ?= em++
+WEB_CXXFLAGS = -std=gnu++17 -O2 -Wall -MMD -MP -DPLATFORM_PC -DPLATFORM_WEB -DRENDER_GL -Isrc \
+               -pthread -sUSE_SDL=2 -sUSE_MPG123=1 -sUSE_LIBPNG=1
+WEB_LDFLAGS = -pthread -sUSE_SDL=2 -sUSE_MPG123=1 -sUSE_LIBPNG=1 \
+              -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
+              -sLEGACY_GL_EMULATION=1 -sFULL_ES2=1 \
+              -sASYNCIFY=1 -sALLOW_MEMORY_GROWTH=1 \
+              -sINITIAL_MEMORY=536870912 -sMAXIMUM_MEMORY=2147483648 \
+              -sSTACK_SIZE=8MB -sPTHREAD_POOL_SIZE=4 \
+              -sFORCE_FILESYSTEM=1 -sEXPORTED_RUNTIME_METHODS=FS \
+              -sASSERTIONS=1 -sENVIRONMENT=web -lidbfs.js \
+              --pre-js web/pre.js --preload-file data@/data -lm
+
+WEB_OBJS = $(WEB_SRCS:%.cpp=$(OUT)/%.o)
+
+all: $(BIN)
+
+$(BIN): $(WEB_OBJS) web/index.html web/pre.js web/_headers
+	@mkdir -p $(OUT)
+	$(EMXX) $(WEB_OBJS) $(WEB_LDFLAGS) -o $@
+	cp web/index.html $(OUT)/index.html
+	cp web/_headers $(OUT)/_headers
+	cp web/README.md $(OUT)/README.txt
+
+$(OUT)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(EMXX) $(WEB_CXXFLAGS) -c $< -o $@
+
+clean:
+	rm -rf $(OUT)
+
+.PHONY: all clean
+-include $(WEB_OBJS:.o=.d)
