@@ -71,13 +71,20 @@ static void markFailed(const char* path, const char* why, bool optional = false)
     if (optional) return;
     g_textureLoadFailures++;
     {
-#if defined(PLATFORM_PC) && !defined(PLATFORM_ANDROID)
+#if defined(PLATFORM_WEB)
+        // mallinfo/mallinfo2 are glibc diagnostics and are unavailable in
+        // Emscripten. Keep texture-failure reporting without heap counters.
+        g_textureFailHeapUsed = 0;
+        g_textureFailHeapBig  = 0;
+#elif defined(PLATFORM_PC) && !defined(PLATFORM_ANDROID)
         struct mallinfo2 mi = mallinfo2();
-#else
-        struct mallinfo mi = mallinfo();
-#endif
         g_textureFailHeapUsed = (unsigned int)mi.uordblks;
         g_textureFailHeapBig  = probeLargestBlock();
+#else
+        struct mallinfo mi = mallinfo();
+        g_textureFailHeapUsed = (unsigned int)mi.uordblks;
+        g_textureFailHeapBig  = probeLargestBlock();
+#endif
     }
     std::strncpy(s_failReason, why && why[0] ? why : "?", sizeof(s_failReason) - 1);
     s_failReason[sizeof(s_failReason) - 1] = 0;
